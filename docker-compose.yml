@@ -1,0 +1,179 @@
+name: ${COMPOSE_PROJECT_NAME:-taobao-dw}
+
+services:
+  postgres:
+    image: postgres:15
+    container_name: dw-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-hive_metastore}
+      POSTGRES_USER: ${POSTGRES_USER:-hive}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hive_dev_only}
+    ports:
+      - "${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  namenode:
+    image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+    container_name: dw-namenode
+    restart: unless-stopped
+    environment:
+      CLUSTER_NAME: taobao-dw
+      CORE_CONF_fs_defaultFS: hdfs://namenode:9000
+      HDFS_CONF_dfs_replication: 1
+      HDFS_CONF_dfs_namenode_rpc-address: namenode:9000
+    ports:
+      - "${HDFS_UI_PORT:-9870}:9870"
+      - "9000:9000"
+    volumes:
+      - hdfs_namenode:/hadoop/dfs/name
+      - ./data/raw:/data/input:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9870/ >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+
+  datanode:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    container_name: dw-datanode
+    restart: unless-stopped
+    depends_on:
+      namenode:
+        condition: service_healthy
+    environment:
+      CORE_CONF_fs_defaultFS: hdfs://namenode:9000
+      HDFS_CONF_dfs_replication: 1
+      SERVICE_PRECONDITION: namenode:9870
+    ports:
+      - "9864:9864"
+    volumes:
+      - hdfs_datanode:/hadoop/dfs/data
+
+  mysql:
+    image: mysql:8.0
+    container_name: dw-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_dev_only}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-dw_ads}
+      MYSQL_USER: ${MYSQL_USER:-dw}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-dw123456}
+      TZ: Asia/Shanghai
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci"]
+    ports:
+      - "${MYSQL_HOST_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  hive-metastore:
+    build:
+      context: .
+      dockerfile: docker/hive-metastore/Dockerfile
+    image: taobao-dw-hive-metastore:3.1.3
+    container_name: dw-hive-metastore
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      namenode:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: metastore
+      DB_DRIVER: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-hive_metastore}
+      POSTGRES_USER: ${POSTGRES_USER:-hive}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hive_dev_only}
+    entrypoint: ["/usr/local/bin/dw-hive-entrypoint.sh"]
+    ports:
+      - "${HIVE_METASTORE_HOST_PORT:-9083}:9083"
+    volumes:
+      - ./conf/hive-site.xml:/tmp/hive-site.xml.template:ro
+      - ./conf/core-site.xml:/opt/hive/conf/core-site.xml:ro
+      - ./conf/hdfs-site.xml:/opt/hive/conf/hdfs-site.xml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/9083' >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+
+  spark:
+    build:
+      context: .
+      dockerfile: docker/spark/Dockerfile
+    image: taobao-dw-spark:3.5.1
+    container_name: dw-spark
+    restart: unless-stopped
+    depends_on:
+      hive-metastore:
+        condition: service_healthy
+      namenode:
+        condition: service_healthy
+    entrypoint: ["bash", "-lc"]
+    command: ["sleep infinity"]
+    environment:
+      MYSQL_USER: ${MYSQL_USER:-dw}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-dw123456}
+      MYSQL_JDBC_URL: jdbc:mysql://mysql:3306/dw_ads?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
+      WAREHOUSE_ROOT: hdfs://namenode:9000/warehouse
+      WAREHOUSE_TIMEZONE: Asia/Shanghai
+    volumes:
+      - ./spark:/opt/spark-apps
+      - ./spark/jars:/opt/spark-jars:ro
+
+  superset:
+    build:
+      context: .
+      dockerfile: docker/superset/Dockerfile
+    image: taobao-dw-superset:3.1.0
+    container_name: dw-superset
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:-local-development-only-change-me}
+      SUPERSET_ADMIN_USERNAME: ${SUPERSET_ADMIN_USERNAME:-admin}
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:-admin}
+      SUPERSET_ADMIN_EMAIL: ${SUPERSET_ADMIN_EMAIL:-admin@example.local}
+      MYSQL_USER: ${MYSQL_USER:-dw}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-dw123456}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-dw_ads}
+      PYTHONPATH: /app/pythonpath
+    ports:
+      - "${SUPERSET_UI_PORT:-8088}:8088"
+    volumes:
+      - superset_home:/app/superset_home
+      - ./superset:/app/superset_scripts:ro
+    command:
+      - /bin/sh
+      - -c
+      - >-
+        superset db upgrade &&
+        (superset fab create-admin --username "$${SUPERSET_ADMIN_USERNAME}" --firstname Admin --lastname User --email "$${SUPERSET_ADMIN_EMAIL}" --password "$${SUPERSET_ADMIN_PASSWORD}" || true) &&
+        superset init &&
+        /usr/bin/run-server.sh
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8088/health >/dev/null"]
+      interval: 20s
+      timeout: 10s
+      retries: 20
+
+volumes:
+  postgres_data:
+  hdfs_namenode:
+  hdfs_datanode:
+  mysql_data:
+  superset_home:

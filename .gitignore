@@ -1,0 +1,13 @@
+.env
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+spark/jars/*.jar
+__pycache__/
+*.py[cod]
+*.log
+.pytest_cache/
+superset_home/
+~$*
+.DS_Store
+Thumbs.db
