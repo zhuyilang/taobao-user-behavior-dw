@@ -13,6 +13,7 @@ ADS_TABLES = [
     "ads_user_segment",
     "ads_funnel_summary",
     "dq_result",
+    "v_dq_result_latest",
 ]
 
 

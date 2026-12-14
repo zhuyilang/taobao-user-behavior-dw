@@ -152,19 +152,29 @@ def main() -> None:
             F.countDistinct(F.when(F.col("is_day3"), F.col("user_sk"))).cast("long").alias("day3_users"),
             F.countDistinct(F.when(F.col("is_day7"), F.col("user_sk"))).cast("long").alias("day7_users"),
         )
+        .withColumn("next_day_complete", F.to_date("cohort_dt") <= F.date_sub(F.lit(observed_end), 1))
         .withColumn("day3_complete", F.to_date("cohort_dt") <= F.date_sub(F.lit(observed_end), 3))
         .withColumn("day7_complete", F.to_date("cohort_dt") <= F.date_sub(F.lit(observed_end), 7))
         .withColumn(
             "next_day_rate",
-            F.when(F.col("cohort_users") > 0, F.round(F.col("next_day_users") / F.col("cohort_users"), 6)).otherwise(0.0),
+            F.when(
+                F.col("next_day_complete") & (F.col("cohort_users") > 0),
+                F.round(F.col("next_day_users") / F.col("cohort_users"), 6),
+            ).otherwise(F.lit(None).cast("double")),
         )
         .withColumn(
             "day3_rate",
-            F.when(F.col("cohort_users") > 0, F.round(F.col("day3_users") / F.col("cohort_users"), 6)).otherwise(0.0),
+            F.when(
+                F.col("day3_complete") & (F.col("cohort_users") > 0),
+                F.round(F.col("day3_users") / F.col("cohort_users"), 6),
+            ).otherwise(F.lit(None).cast("double")),
         )
         .withColumn(
             "day7_rate",
-            F.when(F.col("cohort_users") > 0, F.round(F.col("day7_users") / F.col("cohort_users"), 6)).otherwise(0.0),
+            F.when(
+                F.col("day7_complete") & (F.col("cohort_users") > 0),
+                F.round(F.col("day7_users") / F.col("cohort_users"), 6),
+            ).otherwise(F.lit(None).cast("double")),
         )
     )
     write_hive_table(retention, "dws.dws_user_retention", "dws", "user_retention")

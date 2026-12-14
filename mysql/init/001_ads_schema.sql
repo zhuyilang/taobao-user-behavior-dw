@@ -60,11 +60,12 @@ CREATE TABLE IF NOT EXISTS ads_user_retention (
   next_day_users BIGINT NOT NULL DEFAULT 0,
   day3_users BIGINT NOT NULL DEFAULT 0,
   day7_users BIGINT NOT NULL DEFAULT 0,
+  next_day_complete BOOLEAN NOT NULL DEFAULT FALSE,
   day3_complete BOOLEAN NOT NULL DEFAULT FALSE,
   day7_complete BOOLEAN NOT NULL DEFAULT FALSE,
-  next_day_rate DECIMAL(18,8) NOT NULL DEFAULT 0,
-  day3_rate DECIMAL(18,8) NOT NULL DEFAULT 0,
-  day7_rate DECIMAL(18,8) NOT NULL DEFAULT 0,
+  next_day_rate DECIMAL(18,8) NULL DEFAULT NULL,
+  day3_rate DECIMAL(18,8) NULL DEFAULT NULL,
+  day7_rate DECIMAL(18,8) NULL DEFAULT NULL,
   PRIMARY KEY (cohort_dt)
 ) ENGINE=InnoDB;
 
@@ -115,3 +116,20 @@ CREATE TABLE IF NOT EXISTS dq_result (
   PRIMARY KEY (run_id, check_name),
   KEY idx_dq_status_time (status, checked_at)
 ) ENGINE=InnoDB;
+
+CREATE OR REPLACE VIEW v_dq_result_latest AS
+SELECT
+  d.run_id,
+  d.layer,
+  d.check_name,
+  d.status,
+  d.expected,
+  d.actual,
+  d.checked_at
+FROM dq_result d
+INNER JOIN (
+  SELECT run_id
+  FROM dq_result
+  ORDER BY checked_at DESC, run_id DESC
+  LIMIT 1
+) latest ON d.run_id = latest.run_id;

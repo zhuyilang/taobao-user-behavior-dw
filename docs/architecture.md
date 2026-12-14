@@ -53,10 +53,10 @@
 | PV/UV | `PV / UV`（UV 为 0 时返回 0） |
 | 加购/收藏/购买事件数 | 对应行为类型的事件数 |
 | 购买转化率 | 购买用户数 (`buyer_uv`) / 浏览用户数 (`page_view_uv`) |
-| 次日 / 3日 / 7日留存率 | 首次活跃 `cohort` 中，在首日后精确第 1 / 3 / 7 日再次活跃的用户占比；窗口是否完整由 `day3_complete`、`day7_complete` 标识 |
+| 次日 / 3日 / 7日留存率 | 首次活跃 `cohort` 中，在首日后精确第 1 / 3 / 7 日再次活跃的用户占比；窗口是否完整由 `next_day_complete`、`day3_complete`、`day7_complete` 标识，未满观测窗口的留存率置为 `NULL` 以避免尾部假性跌零 |
 | 商品 / 品类排名 | 按日内浏览事件 PV 降序排列，ID 升序打破并列 |
 
 ## 5. 数据质量与限制
 
 1. **时间戳清洗**：公开数据集官方有效时间为 `2017-11-25` 至 `2017-12-03`（`Asia/Shanghai`），DWD 构建默认过滤超出该范围的异常脏时间戳（可通过 `--disable-date-filter` 关闭）。
-2. **全链路质量稽核 (`spark/dq_check.py`)**：自动校验 ODS 与源文件行数一致性、DWD 代理键与自然键非空、业务主键去重唯一性、合法行为类型、**星型模型外键引用完整性（0 孤儿外键）**、DWS 与 DWD PV 总数一致性以及 ADS 表非空，结果落库 Hive `ads.ads_dq_result` 与 MySQL `dq_result`。
+2. **全链路质量稽核 (`spark/dq_check.py`)**：自动校验 ODS 与源文件行数一致性、DWD 代理键与自然键非空、业务主键去重唯一性、合法行为类型、**星型模型外键引用完整性（0 孤儿外键）**、DWS 与 DWD PV 总数一致性以及 ADS 表非空，结果落库 Hive `ads.ads_dq_result` 与 MySQL `dq_result`（并提供 `v_dq_result_latest` 视图供看板仅展示最新批次）。
