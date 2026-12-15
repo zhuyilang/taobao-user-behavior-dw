@@ -5,7 +5,7 @@ import json
 from superset.app import create_app
 
 
-DASHBOARD_TITLE = "淘宝用户行为数仓多维分析看板（ADS层）"
+DASHBOARD_TITLE = "淘宝用户行为数仓多维分析看板（ADS 应用层）"
 DASHBOARD_SLUG = "taobao-dw-ads-overview"
 
 
@@ -58,7 +58,7 @@ def main() -> None:
             Slice,
             admin_user,
             ds_map,
-            "每日流量趋势（PV 与 UV 双轴）",
+            "每日流量趋势（PV 浏览量 与 UV 访客数 双轴）",
             "ads_daily_overview",
             "mixed_timeseries",
             {
@@ -134,7 +134,7 @@ def main() -> None:
             Slice,
             admin_user,
             ds_map,
-            "24小时分时段流量分布（PV）",
+            "24小时分时段流量分布（PV 浏览量）",
             "ads_hourly_heatmap",
             "echarts_timeseries_bar",
             {
@@ -144,7 +144,7 @@ def main() -> None:
                         "expressionType": "SIMPLE",
                         "column": {"column_name": "pv"},
                         "aggregate": "SUM",
-                        "label": "总浏览量(PV)",
+                        "label": "总浏览量（PV）",
                     }
                 ],
                 "groupby": ["time_period"],
@@ -198,8 +198,8 @@ def main() -> None:
                 "day6_rate": "第6日",
                 "day7_rate": "第7日",
             },
-            "ads_category_report": {"category_id": "品类ID"},
-            "ads_item_rank": {"item_id": "商品ID", "category_id": "品类ID"},
+            "ads_category_report": {"category_id": "品类编号（ID）"},
+            "ads_item_rank": {"item_id": "商品编号（ID）", "category_id": "品类编号（ID）"},
             "v_dq_result_latest": {
                 "run_id": "批次号",
                 "layer": "分层",
@@ -265,7 +265,7 @@ def main() -> None:
             Slice,
             admin_user,
             ds_map,
-            "Cohort 1~7日留存矩阵表（全群组）",
+            "群组（Cohort）1~7日留存矩阵表（全群组）",
             "ads_user_retention",
             "table",
             {
@@ -311,13 +311,13 @@ def main() -> None:
             },
         )
 
-        # 6. Top 20 categories table
+        # 7. Top 20 categories table
         chart_category = upsert_slice(
             db,
             Slice,
             admin_user,
             ds_map,
-            "热门品类 Top20 表现汇总",
+            "热门品类前20（Top20）表现汇总",
             "ads_category_report",
             "table",
             {
@@ -328,7 +328,7 @@ def main() -> None:
                         "expressionType": "SIMPLE",
                         "column": {"column_name": "pv"},
                         "aggregate": "SUM",
-                        "label": "累计PV",
+                        "label": "累计浏览量（PV）",
                     },
                     {
                         "expressionType": "SIMPLE",
@@ -353,7 +353,7 @@ def main() -> None:
                     "日均购买转化率": {"d3NumberFormat": ".2%"},
                 },
                 "conditional_formatting": [
-                    {"column": "累计PV", "operator": "None", "colorScheme": "#93C5FD"},
+                    {"column": "累计浏览量（PV）", "operator": "None", "colorScheme": "#93C5FD"},
                     {"column": "累计加购", "operator": "None", "colorScheme": "#FCD34D"},
                     {"column": "累计购买", "operator": "None", "colorScheme": "#FDBA74"},
                     {"column": "日均购买转化率", "operator": "None", "colorScheme": "#6EE7B7"},
@@ -365,13 +365,13 @@ def main() -> None:
             },
         )
 
-        # 7. Top 20 items ranking table (newly added)
+        # 8. Top 20 items ranking table
         chart_item = upsert_slice(
             db,
             Slice,
             admin_user,
             ds_map,
-            "热门商品 Top20 排行榜",
+            "热门商品前20（Top20）排行榜",
             "ads_item_rank",
             "table",
             {
@@ -382,13 +382,13 @@ def main() -> None:
                         "expressionType": "SIMPLE",
                         "column": {"column_name": "pv"},
                         "aggregate": "SUM",
-                        "label": "累计PV",
+                        "label": "累计浏览量（PV）",
                     },
                     {
                         "expressionType": "SIMPLE",
                         "column": {"column_name": "pv_uv"},
                         "aggregate": "SUM",
-                        "label": "累计日浏览UV",
+                        "label": "累计日浏览访客（UV）",
                     },
                     {
                         "expressionType": "SIMPLE",
@@ -400,11 +400,11 @@ def main() -> None:
                         "expressionType": "SIMPLE",
                         "column": {"column_name": "buyer_uv"},
                         "aggregate": "SUM",
-                        "label": "累计日购买UV",
+                        "label": "累计日购买访客（UV）",
                     },
                 ],
                 "conditional_formatting": [
-                    {"column": "累计PV", "operator": "None", "colorScheme": "#93C5FD"},
+                    {"column": "累计浏览量（PV）", "operator": "None", "colorScheme": "#93C5FD"},
                     {"column": "累计购买", "operator": "None", "colorScheme": "#FDBA74"},
                 ],
                 "order_desc": True,
@@ -414,18 +414,19 @@ def main() -> None:
             },
         )
 
-        # 8. Latest batch data quality audit table (deduplicated via v_dq_result_latest)
+        # 9. Latest batch data quality audit table (deduplicated & localized via v_dq_result_latest)
         chart_dq = upsert_slice(
             db,
             Slice,
             admin_user,
             ds_map,
-            "全链路数据质量稽核结果（最新批次 DQ）",
+            "全链路数据质量稽核结果（DQ 最新批次）",
             "v_dq_result_latest",
             "table",
             {
                 "query_mode": "raw",
                 "all_columns": ["run_id", "layer", "check_name", "status", "expected", "actual", "checked_at"],
+                "table_timestamp_format": "%Y-%m-%d %H:%M:%S",
                 "row_limit": 50,
                 "include_search": True,
             },
@@ -446,9 +447,15 @@ def main() -> None:
         # Clean up superseded legacy chart names if present
         legacy_names = [
             "每日流量趋势（PV 与 UV）",
+            "每日流量趋势（PV 与 UV 双轴）",
             "全周期用户行为转化漏斗",
-            "全链路数据质量稽核结果（DQ）",
+            "24小时分时段流量分布（PV）",
             "Cohort 用户留存率趋势（次日 / 3日 / 7日）",
+            "Cohort 1~7日留存矩阵表（全群组）",
+            "热门品类 Top20 表现汇总",
+            "热门商品 Top20 排行榜",
+            "全链路数据质量稽核结果（DQ）",
+            "全链路数据质量稽核结果（最新批次 DQ）",
         ]
         for old_name in legacy_names:
             old_slc = db.session.query(Slice).filter_by(slice_name=old_name).first()

@@ -138,9 +138,29 @@ CREATE TABLE IF NOT EXISTS dq_result (
 CREATE OR REPLACE VIEW v_dq_result_latest AS
 SELECT
   d.run_id,
-  d.layer,
-  d.check_name,
-  d.status,
+  CASE d.layer
+    WHEN 'ODS' THEN 'ODS（贴源层）'
+    WHEN 'DWD' THEN 'DWD（明细星型层）'
+    WHEN 'DWS' THEN 'DWS（主题汇总层）'
+    WHEN 'ADS' THEN 'ADS（应用层）'
+    ELSE d.layer
+  END AS layer,
+  CASE d.check_name
+    WHEN 'ods_matches_source_rows' THEN 'ODS与源文件行数一致'
+    WHEN 'dwd_null_keys' THEN 'DWD主键与代理键非空（0空值）'
+    WHEN 'dwd_duplicate_business_keys' THEN 'DWD业务主键去重唯一（0重复）'
+    WHEN 'dwd_unsupported_behavior' THEN 'DWD行为类型全部合法（0非法）'
+    WHEN 'dwd_star_schema_orphan_fks' THEN 'DWD星型模型外键完整（0孤儿键）'
+    WHEN 'dws_pv_matches_dwd_pv_events' THEN 'DWS与DWD浏览量（PV）精确对账'
+    WHEN 'ads_daily_overview_has_rows' THEN 'ADS日经营总览表非空检查'
+    WHEN 'ads_funnel_summary_has_rows' THEN 'ADS行为漏斗汇总表非空检查'
+    ELSE d.check_name
+  END AS check_name,
+  CASE d.status
+    WHEN 'PASS' THEN '通过（PASS）'
+    WHEN 'FAIL' THEN '失败（FAIL）'
+    ELSE d.status
+  END AS status,
   d.expected,
   d.actual,
   d.checked_at
