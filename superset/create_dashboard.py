@@ -63,7 +63,27 @@ def main() -> None:
             "mixed_timeseries",
             {
                 "x_axis": "dt",
+                "granularity_sqla": "dt",
+                "time_range": "No filter",
                 "time_grain_sqla": "P1D",
+                "adhoc_filters": [
+                    {
+                        "clause": "WHERE",
+                        "expressionType": "SIMPLE",
+                        "operator": "TEMPORAL_RANGE",
+                        "subject": "dt",
+                        "comparator": "No filter",
+                    }
+                ],
+                "adhoc_filters_b": [
+                    {
+                        "clause": "WHERE",
+                        "expressionType": "SIMPLE",
+                        "operator": "TEMPORAL_RANGE",
+                        "subject": "dt",
+                        "comparator": "No filter",
+                    }
+                ],
                 "metrics": [
                     {
                         "expressionType": "SIMPLE",
@@ -139,6 +159,17 @@ def main() -> None:
             "echarts_timeseries_bar",
             {
                 "x_axis": "hr",
+                "granularity_sqla": "dt",
+                "time_range": "No filter",
+                "adhoc_filters": [
+                    {
+                        "clause": "WHERE",
+                        "expressionType": "SIMPLE",
+                        "operator": "TEMPORAL_RANGE",
+                        "subject": "dt",
+                        "comparator": "No filter",
+                    }
+                ],
                 "metrics": [
                     {
                         "expressionType": "SIMPLE",
@@ -270,6 +301,17 @@ def main() -> None:
             "table",
             {
                 "query_mode": "raw",
+                "granularity_sqla": "cohort_dt",
+                "time_range": "No filter",
+                "adhoc_filters": [
+                    {
+                        "clause": "WHERE",
+                        "expressionType": "SIMPLE",
+                        "operator": "TEMPORAL_RANGE",
+                        "subject": "cohort_dt",
+                        "comparator": "No filter",
+                    }
+                ],
                 "all_columns": [
                     "cohort_dt",
                     "cohort_users",
@@ -322,6 +364,17 @@ def main() -> None:
             "table",
             {
                 "query_mode": "aggregate",
+                "granularity_sqla": "dt",
+                "time_range": "No filter",
+                "adhoc_filters": [
+                    {
+                        "clause": "WHERE",
+                        "expressionType": "SIMPLE",
+                        "operator": "TEMPORAL_RANGE",
+                        "subject": "dt",
+                        "comparator": "No filter",
+                    }
+                ],
                 "groupby": ["category_id"],
                 "metrics": [
                     {
@@ -376,6 +429,17 @@ def main() -> None:
             "table",
             {
                 "query_mode": "aggregate",
+                "granularity_sqla": "dt",
+                "time_range": "No filter",
+                "adhoc_filters": [
+                    {
+                        "clause": "WHERE",
+                        "expressionType": "SIMPLE",
+                        "operator": "TEMPORAL_RANGE",
+                        "subject": "dt",
+                        "comparator": "No filter",
+                    }
+                ],
                 "groupby": ["item_id", "category_id"],
                 "metrics": [
                     {
@@ -508,6 +572,8 @@ def main() -> None:
                 "meta": {"background": "BACKGROUND_TRANSPARENT"},
             }
 
+        all_chart_ids = [c.id for c in charts]
+
         # Interactive OLAP native filters
         native_filters = [
             {
@@ -515,15 +581,23 @@ def main() -> None:
                 "name": "分析日期范围",
                 "filterType": "filter_time",
                 "targets": [{}],
-                "defaultDataMask": {"extraFormData": {}, "filterState": {}},
-                "controlValues": {},
+                "defaultDataMask": {"extraFormData": {}, "filterState": {}, "ownState": {}},
+                "controlValues": {"enableEmptyFilter": False},
                 "cascadeParentIds": [],
                 "scope": {
                     "rootPath": ["ROOT_ID"],
                     "excluded": [chart_funnel.id, chart_segment.id, chart_retention_curve.id, chart_dq.id],
                 },
+                "chartsInScope": [
+                    chart_traffic.id,
+                    chart_hourly.id,
+                    chart_retention_matrix.id,
+                    chart_category.id,
+                    chart_item.id,
+                ],
+                "tabsInScope": [],
                 "type": "NATIVE_FILTER",
-                "description": "按日期区间切片筛选流量、时段、留存及热门榜单图表",
+                "description": "按日期区间切片筛选流量趋势、24小时分布、留存矩阵及热门品类/商品榜单",
             },
             {
                 "id": "NATIVE_FILTER-day-name",
@@ -544,9 +618,14 @@ def main() -> None:
                     "inverseSelection": False,
                 },
                 "cascadeParentIds": [],
-                "scope": {"rootPath": ["ROOT_ID"], "excluded": []},
+                "scope": {
+                    "rootPath": ["ROOT_ID"],
+                    "excluded": [cid for cid in all_chart_ids if cid != chart_traffic.id],
+                },
+                "chartsInScope": [chart_traffic.id],
+                "tabsInScope": [],
                 "type": "NATIVE_FILTER",
-                "description": "按周一至周日对比工作日与周末流量特征",
+                "description": "按周一至周日对比工作日与周末流量特征（作用于每日流量趋势图）",
             },
             {
                 "id": "NATIVE_FILTER-time-period",
@@ -567,9 +646,14 @@ def main() -> None:
                     "inverseSelection": False,
                 },
                 "cascadeParentIds": [],
-                "scope": {"rootPath": ["ROOT_ID"], "excluded": []},
+                "scope": {
+                    "rootPath": ["ROOT_ID"],
+                    "excluded": [cid for cid in all_chart_ids if cid != chart_hourly.id],
+                },
+                "chartsInScope": [chart_hourly.id],
+                "tabsInScope": [],
                 "type": "NATIVE_FILTER",
-                "description": "按凌晨/上午/中午/下午/晚上切片查看分时段流量",
+                "description": "按凌晨/上午/中午/下午/晚上切片查看24小时分时段流量",
             },
             {
                 "id": "NATIVE_FILTER-user-segment",
@@ -590,7 +674,12 @@ def main() -> None:
                     "inverseSelection": False,
                 },
                 "cascadeParentIds": [],
-                "scope": {"rootPath": ["ROOT_ID"], "excluded": []},
+                "scope": {
+                    "rootPath": ["ROOT_ID"],
+                    "excluded": [cid for cid in all_chart_ids if cid != chart_segment.id],
+                },
+                "chartsInScope": [chart_segment.id],
+                "tabsInScope": [],
                 "type": "NATIVE_FILTER",
                 "description": "按用户行为价值分层筛选占比分布",
             },
