@@ -293,9 +293,21 @@ def main() -> None:
                     "day6_rate": {"d3NumberFormat": ".1%"},
                     "day7_rate": {"d3NumberFormat": ".1%"},
                 },
+                "conditional_formatting": [
+                    {"column": col, "operator": "None", "colorScheme": "#6EE7B7"}
+                    for col in [
+                        "next_day_rate",
+                        "day2_rate",
+                        "day3_rate",
+                        "day4_rate",
+                        "day5_rate",
+                        "day6_rate",
+                        "day7_rate",
+                    ]
+                ],
                 "row_limit": 50,
                 "include_search": False,
-                "show_cell_bars": True,
+                "show_cell_bars": False,
             },
         )
 
@@ -340,10 +352,16 @@ def main() -> None:
                 "column_config": {
                     "日均购买转化率": {"d3NumberFormat": ".2%"},
                 },
+                "conditional_formatting": [
+                    {"column": "累计PV", "operator": "None", "colorScheme": "#93C5FD"},
+                    {"column": "累计加购", "operator": "None", "colorScheme": "#FCD34D"},
+                    {"column": "累计购买", "operator": "None", "colorScheme": "#FDBA74"},
+                    {"column": "日均购买转化率", "operator": "None", "colorScheme": "#6EE7B7"},
+                ],
                 "order_desc": True,
                 "row_limit": 20,
                 "include_search": True,
-                "show_cell_bars": True,
+                "show_cell_bars": False,
             },
         )
 
@@ -385,10 +403,14 @@ def main() -> None:
                         "label": "累计日购买UV",
                     },
                 ],
+                "conditional_formatting": [
+                    {"column": "累计PV", "operator": "None", "colorScheme": "#93C5FD"},
+                    {"column": "累计购买", "operator": "None", "colorScheme": "#FDBA74"},
+                ],
                 "order_desc": True,
                 "row_limit": 20,
                 "include_search": True,
-                "show_cell_bars": True,
+                "show_cell_bars": False,
             },
         )
 
@@ -567,8 +589,37 @@ def main() -> None:
             },
         ]
 
+        # Semantic & psychological color mapping (Taobao e-commerce x analytical clarity)
+        label_colors = {
+            # Row 1 Left: PV (calm trust blue) vs UV (energetic Taobao orange)
+            "PV（浏览量·左轴）": "#3B82F6",
+            "UV（访客数·右轴）": "#FF6A00",
+            # Row 1 Right: Behavior funnel (cool reach -> warm intent -> hot conversion)
+            "浏览": "#60A5FA",
+            "加购": "#F59E0B",
+            "收藏": "#8B5CF6",
+            "购买": "#EA580C",
+            # Row 2 Left: 24h circadian light rhythm (night indigo -> dawn cyan -> noon green -> afternoon amber -> peak evening orange-red)
+            "凌晨": "#334155",
+            "上午": "#38BDF8",
+            "中午": "#10B981",
+            "下午": "#F59E0B",
+            "晚上": "#FF5500",
+            # Row 2 Right: User value hierarchy (core orange -> historical green -> opportunity amber -> passive cool gray)
+            "近期购买": "#FF6A00",
+            "有购买记录": "#10B981",
+            "有意向未购买": "#F59E0B",
+            "仅浏览": "#94A3B8",
+            # Row 3 Left: 1~7d retention curve (authoritative navy avg -> emerald primary cohort -> coral secondary cohort)
+            "整体加权平均": "#1D4ED8",
+            "2017-11-25": "#10B981",
+            "2017-11-26": "#F97316",
+        }
+
         json_metadata = {
             "color_scheme": "supersetColors",
+            "label_colors": label_colors,
+            "shared_label_colors": label_colors,
             "cross_filters_enabled": True,
             "expanded_slices": {},
             "refresh_frequency": 0,
@@ -576,6 +627,32 @@ def main() -> None:
             "native_filter_configuration": native_filters,
             "chart_configuration": {},
         }
+
+        dashboard_css = """
+.dashboard {
+  background-color: #F4F7FA;
+}
+.dashboard-component-chart-holder {
+  border-radius: 10px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+  border: 1px solid #E2E8F0;
+  transition: box-shadow 0.2s ease;
+}
+.dashboard-component-chart-holder:hover {
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+}
+.dashboard-component-chart-holder .header-title {
+  color: #0F172A;
+  font-weight: 600;
+  border-left: 3px solid #FF6A00;
+  padding-left: 8px;
+}
+.dashboard-component-chart-holder table thead th {
+  background-color: #F8FAFC !important;
+  color: #334155 !important;
+  font-weight: 600;
+}
+""".strip()
 
         dash = db.session.query(Dashboard).filter_by(slug=DASHBOARD_SLUG).first()
         if dash is None:
@@ -585,6 +662,7 @@ def main() -> None:
                 published=True,
                 position_json=json.dumps(position, ensure_ascii=False),
                 json_metadata=json.dumps(json_metadata, ensure_ascii=False),
+                css=dashboard_css,
                 slices=charts,
                 owners=[admin_user] if admin_user else [],
             )
@@ -594,6 +672,7 @@ def main() -> None:
             dash.published = True
             dash.position_json = json.dumps(position, ensure_ascii=False)
             dash.json_metadata = json.dumps(json_metadata, ensure_ascii=False)
+            dash.css = dashboard_css
             dash.slices = charts
 
         db.session.commit()
