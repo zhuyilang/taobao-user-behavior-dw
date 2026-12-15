@@ -290,80 +290,60 @@ def main() -> None:
             },
         )
 
-        # 6. Classic Cohort 1-to-7 day retention triangle matrix (all cohorts)
-        chart_retention_matrix = upsert_slice(
+        # 6. True 2D Cohort 1-to-7 day retention heatmap chart (replaces table)
+        chart_retention_heatmap = upsert_slice(
             db,
             Slice,
             admin_user,
             ds_map,
-            "群组（Cohort）1~7日留存矩阵表（全群组）",
-            "ads_user_retention",
-            "table",
+            "群组（Cohort）1~7日留存热力图（全群组）",
+            "ads_retention_curve",
+            "heatmap",
             {
-                "query_mode": "raw",
-                "granularity_sqla": "cohort_dt",
-                "time_range": "No filter",
+                "all_columns_x": "day_label",
+                "all_columns_y": "cohort_label",
+                "metric": {
+                    "expressionType": "SIMPLE",
+                    "column": {"column_name": "retention_rate"},
+                    "aggregate": "AVG",
+                    "label": "留存率",
+                },
                 "adhoc_filters": [
                     {
                         "clause": "WHERE",
                         "expressionType": "SIMPLE",
-                        "operator": "TEMPORAL_RANGE",
-                        "subject": "cohort_dt",
-                        "comparator": "No filter",
+                        "operator": "NOT IN",
+                        "subject": "cohort_label",
+                        "comparator": ["整体加权平均"],
                     }
                 ],
-                "all_columns": [
-                    "cohort_dt",
-                    "cohort_users",
-                    "next_day_rate",
-                    "day2_rate",
-                    "day3_rate",
-                    "day4_rate",
-                    "day5_rate",
-                    "day6_rate",
-                    "day7_rate",
-                ],
-                "order_by_cols": ['["cohort_dt", true]'],
-                "table_timestamp_format": "%Y-%m-%d",
-                "column_config": {
-                    "cohort_users": {"d3NumberFormat": ",d"},
-                    "next_day_rate": {"d3NumberFormat": ".1%"},
-                    "day2_rate": {"d3NumberFormat": ".1%"},
-                    "day3_rate": {"d3NumberFormat": ".1%"},
-                    "day4_rate": {"d3NumberFormat": ".1%"},
-                    "day5_rate": {"d3NumberFormat": ".1%"},
-                    "day6_rate": {"d3NumberFormat": ".1%"},
-                    "day7_rate": {"d3NumberFormat": ".1%"},
-                },
-                "conditional_formatting": [
-                    {"column": col, "operator": "None", "colorScheme": "#6EE7B7"}
-                    for col in [
-                        "next_day_rate",
-                        "day2_rate",
-                        "day3_rate",
-                        "day4_rate",
-                        "day5_rate",
-                        "day6_rate",
-                        "day7_rate",
-                    ]
-                ],
-                "row_limit": 50,
-                "include_search": False,
-                "show_cell_bars": False,
+                "linear_color_scheme": "schemeGreens",
+                "show_values": True,
+                "show_legend": True,
+                "show_perc": False,
+                "y_axis_format": ".1%",
+                "sort_x_axis": "alpha_asc",
+                "sort_y_axis": "alpha_desc",
+                "xscale_interval": 1,
+                "yscale_interval": 1,
+                "left_margin": 95,
+                "bottom_margin": 45,
+                "canvas_image_rendering": "pixelated",
+                "row_limit": 200,
             },
         )
 
-        # 7. Top 20 categories table
+        # 7. Top 15 categories horizontal bar chart (replaces table; date-filter linked)
         chart_category = upsert_slice(
             db,
             Slice,
             admin_user,
             ds_map,
-            "热门品类前20（Top20）表现汇总",
-            "ads_category_report",
-            "table",
+            "热门品类前15（Top15）浏览量排行图",
+            "v_category_report",
+            "echarts_timeseries_bar",
             {
-                "query_mode": "aggregate",
+                "x_axis": "category_label",
                 "granularity_sqla": "dt",
                 "time_range": "No filter",
                 "adhoc_filters": [
@@ -375,60 +355,37 @@ def main() -> None:
                         "comparator": "No filter",
                     }
                 ],
-                "groupby": ["category_id"],
                 "metrics": [
                     {
                         "expressionType": "SIMPLE",
                         "column": {"column_name": "pv"},
                         "aggregate": "SUM",
                         "label": "累计浏览量（PV）",
-                    },
-                    {
-                        "expressionType": "SIMPLE",
-                        "column": {"column_name": "cart_events"},
-                        "aggregate": "SUM",
-                        "label": "累计加购",
-                    },
-                    {
-                        "expressionType": "SIMPLE",
-                        "column": {"column_name": "buy_events"},
-                        "aggregate": "SUM",
-                        "label": "累计购买",
-                    },
-                    {
-                        "expressionType": "SIMPLE",
-                        "column": {"column_name": "buyer_to_pv_rate"},
-                        "aggregate": "AVG",
-                        "label": "日均购买转化率",
-                    },
+                    }
                 ],
-                "column_config": {
-                    "日均购买转化率": {"d3NumberFormat": ".2%"},
-                },
-                "conditional_formatting": [
-                    {"column": "累计浏览量（PV）", "operator": "None", "colorScheme": "#93C5FD"},
-                    {"column": "累计加购", "operator": "None", "colorScheme": "#FCD34D"},
-                    {"column": "累计购买", "operator": "None", "colorScheme": "#FDBA74"},
-                    {"column": "日均购买转化率", "operator": "None", "colorScheme": "#6EE7B7"},
-                ],
+                "orientation": "horizontal",
+                "x_axis_sort": "累计浏览量（PV）",
+                "x_axis_sort_asc": True,
                 "order_desc": True,
-                "row_limit": 20,
-                "include_search": True,
-                "show_cell_bars": False,
+                "row_limit": 15,
+                "show_value": False,
+                "show_legend": False,
+                "rich_tooltip": True,
+                "y_axis_format": "SMART_NUMBER",
             },
         )
 
-        # 8. Top 20 items ranking table
+        # 8. Top 15 items horizontal bar chart (replaces table; date-filter linked)
         chart_item = upsert_slice(
             db,
             Slice,
             admin_user,
             ds_map,
-            "热门商品前20（Top20）排行榜",
-            "ads_item_rank",
-            "table",
+            "热门商品前15（Top15）浏览量排行图",
+            "v_item_rank",
+            "echarts_timeseries_bar",
             {
-                "query_mode": "aggregate",
+                "x_axis": "item_label",
                 "granularity_sqla": "dt",
                 "time_range": "No filter",
                 "adhoc_filters": [
@@ -440,59 +397,53 @@ def main() -> None:
                         "comparator": "No filter",
                     }
                 ],
-                "groupby": ["item_id", "category_id"],
                 "metrics": [
                     {
                         "expressionType": "SIMPLE",
                         "column": {"column_name": "pv"},
                         "aggregate": "SUM",
-                        "label": "累计浏览量（PV）",
-                    },
-                    {
-                        "expressionType": "SIMPLE",
-                        "column": {"column_name": "pv_uv"},
-                        "aggregate": "SUM",
-                        "label": "累计日浏览访客（UV）",
-                    },
-                    {
-                        "expressionType": "SIMPLE",
-                        "column": {"column_name": "buy_events"},
-                        "aggregate": "SUM",
-                        "label": "累计购买",
-                    },
-                    {
-                        "expressionType": "SIMPLE",
-                        "column": {"column_name": "buyer_uv"},
-                        "aggregate": "SUM",
-                        "label": "累计日购买访客（UV）",
-                    },
+                        "label": "商品累计浏览量（PV）",
+                    }
                 ],
-                "conditional_formatting": [
-                    {"column": "累计浏览量（PV）", "operator": "None", "colorScheme": "#93C5FD"},
-                    {"column": "累计购买", "operator": "None", "colorScheme": "#FDBA74"},
-                ],
+                "orientation": "horizontal",
+                "x_axis_sort": "商品累计浏览量（PV）",
+                "x_axis_sort_asc": True,
                 "order_desc": True,
-                "row_limit": 20,
-                "include_search": True,
-                "show_cell_bars": False,
+                "row_limit": 15,
+                "show_value": False,
+                "show_legend": False,
+                "rich_tooltip": True,
+                "y_axis_format": "SMART_NUMBER",
             },
         )
 
-        # 9. Latest batch data quality audit table (deduplicated & localized via v_dq_result_latest)
+        # 9. Latest batch DQ status visual bar chart (replaces table)
         chart_dq = upsert_slice(
             db,
             Slice,
             admin_user,
             ds_map,
-            "全链路数据质量稽核结果（DQ 最新批次）",
+            "全链路数据质量稽核达标图（DQ 最新批次，100%=通过）",
             "v_dq_result_latest",
-            "table",
+            "echarts_timeseries_bar",
             {
-                "query_mode": "raw",
-                "all_columns": ["run_id", "layer", "check_name", "status", "expected", "actual", "checked_at"],
-                "table_timestamp_format": "%Y-%m-%d %H:%M:%S",
-                "row_limit": 50,
-                "include_search": True,
+                "x_axis": "dq_label",
+                "metrics": [
+                    {
+                        "expressionType": "SIMPLE",
+                        "column": {"column_name": "pass_score"},
+                        "aggregate": "MAX",
+                        "label": "稽核达标率（%）",
+                    }
+                ],
+                "orientation": "horizontal",
+                "x_axis_sort_asc": False,
+                "row_limit": 20,
+                "show_value": True,
+                "show_legend": False,
+                "rich_tooltip": True,
+                "y_axis_bounds": [0, 115],
+                "y_axis_format": ",d",
             },
         )
 
@@ -502,7 +453,7 @@ def main() -> None:
             chart_hourly,
             chart_segment,
             chart_retention_curve,
-            chart_retention_matrix,
+            chart_retention_heatmap,
             chart_category,
             chart_item,
             chart_dq,
@@ -516,10 +467,14 @@ def main() -> None:
             "24小时分时段流量分布（PV）",
             "Cohort 用户留存率趋势（次日 / 3日 / 7日）",
             "Cohort 1~7日留存矩阵表（全群组）",
+            "群组（Cohort）1~7日留存矩阵表（全群组）",
             "热门品类 Top20 表现汇总",
+            "热门品类前20（Top20）表现汇总",
             "热门商品 Top20 排行榜",
+            "热门商品前20（Top20）排行榜",
             "全链路数据质量稽核结果（DQ）",
             "全链路数据质量稽核结果（最新批次 DQ）",
+            "全链路数据质量稽核结果（DQ 最新批次）",
         ]
         for old_name in legacy_names:
             old_slc = db.session.query(Slice).filter_by(slice_name=old_name).first()
@@ -542,9 +497,9 @@ def main() -> None:
         rows = [
             ("ROW-1", [(chart_traffic, 7), (chart_funnel, 5)], 50),
             ("ROW-2", [(chart_hourly, 7), (chart_segment, 5)], 50),
-            ("ROW-3", [(chart_retention_curve, 5), (chart_retention_matrix, 7)], 50),
-            ("ROW-4", [(chart_category, 6), (chart_item, 6)], 54),
-            ("ROW-5", [(chart_dq, 12)], 44),
+            ("ROW-3", [(chart_retention_curve, 5), (chart_retention_heatmap, 7)], 54),
+            ("ROW-4", [(chart_category, 6), (chart_item, 6)], 58),
+            ("ROW-5", [(chart_dq, 12)], 48),
         ]
 
         for row_id, items, height in rows:
@@ -586,12 +541,17 @@ def main() -> None:
                 "cascadeParentIds": [],
                 "scope": {
                     "rootPath": ["ROOT_ID"],
-                    "excluded": [chart_funnel.id, chart_segment.id, chart_retention_curve.id, chart_dq.id],
+                    "excluded": [
+                        chart_funnel.id,
+                        chart_segment.id,
+                        chart_retention_curve.id,
+                        chart_retention_heatmap.id,
+                        chart_dq.id,
+                    ],
                 },
                 "chartsInScope": [
                     chart_traffic.id,
                     chart_hourly.id,
-                    chart_retention_matrix.id,
                     chart_category.id,
                     chart_item.id,
                 ],
@@ -710,6 +670,10 @@ def main() -> None:
             "整体加权平均": "#1D4ED8",
             "2017-11-25": "#10B981",
             "2017-11-26": "#F97316",
+            # Row 4 & Row 5: Horizontal ranking & DQ pass bars
+            "累计浏览量（PV）": "#3B82F6",
+            "商品累计浏览量（PV）": "#FF6A00",
+            "稽核达标率（%）": "#10B981",
         }
 
         json_metadata = {

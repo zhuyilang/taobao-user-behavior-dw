@@ -121,17 +121,28 @@ services:
         condition: service_healthy
       namenode:
         condition: service_healthy
-    entrypoint: ["bash", "-lc"]
-    command: ["sleep infinity"]
+    entrypoint: ["bash", "-c"]
+    command: ["/opt/bitnami/python/bin/python3 /opt/importer/server.py"]
+    ports:
+      - "${IMPORTER_UI_PORT:-8090}:8090"
     environment:
       MYSQL_USER: ${MYSQL_USER:-dw}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-dw123456}
       MYSQL_JDBC_URL: jdbc:mysql://mysql:3306/dw_ads?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
       WAREHOUSE_ROOT: hdfs://namenode:9000/warehouse
       WAREHOUSE_TIMEZONE: Asia/Shanghai
+      IMPORTER_PORT: 8090
+      NAMENODE_WEBHDFS: http://namenode:9870/webhdfs/v1
+      HDFS_DEFAULT_FS: hdfs://namenode:9000
     volumes:
       - ./spark:/opt/spark-apps
       - ./spark/jars:/opt/spark-jars:ro
+      - ./importer:/opt/importer:ro
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/bitnami/python/bin/python3 -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8090/api/health\", timeout=3)'"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
 
   superset:
     build:

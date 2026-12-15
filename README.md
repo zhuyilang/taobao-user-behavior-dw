@@ -60,8 +60,9 @@ docker exec dw-spark /opt/bitnami/spark/bin/spark-sql -e "SHOW DATABASES;"
 ```
 
 服务端口：
+- Superset BI 中文看板：`http://localhost:8088`（初始账号密码见 `.env` 中的 `SUPERSET_ADMIN_USERNAME` / `SUPERSET_ADMIN_PASSWORD`）
+- Web 数据导入与离线加工中心：`http://localhost:8090`（支持上传 CSV 文件导入、在线表单新增用户行为记录、一键触发 Spark 全链路加工与 HDFS 文件管理）
 - HDFS Web UI：`http://localhost:9870`
-- Superset BI：`http://localhost:8088`（初始账号密码见 `.env` 中的 `SUPERSET_ADMIN_USERNAME` / `SUPERSET_ADMIN_PASSWORD`）
 
 ## 数据准备与批处理运行
 
@@ -96,22 +97,21 @@ SELECT * FROM dq_result ORDER BY checked_at, layer, check_name;
 
 ## Superset 可视化看板
 
-运行一键脚本自动在 Superset 中注册 `taobao_dw_ads` MySQL 数据源、全部 ADS 数据集（含 `ads_retention_curve` 与最新批次视图 `v_dq_result_latest`），并生成包含 **9 张核心图表与 4 项 OLAP 原生交互筛选器** 的《淘宝用户行为数仓多维分析看板（ADS层）》：
+运行一键脚本自动在 Superset 中注册 `taobao_dw_ads` MySQL 数据源、全部 ADS 数据集与可视化视图，并生成 **9 张纯图形化核心图表（0 表格）与 4 项 OLAP 原生交互筛选器** 的《淘宝用户行为数仓多维分析看板（ADS 应用层）》：
 
 ```bash
 bash scripts/init_superset.sh
 ```
 
-登录 `http://localhost:8088`（默认账号密码 `admin` / `admin`），直接访问看板 `http://localhost:8088/superset/dashboard/taobao-dw-ads-overview/`，即可查看并演示以下 **ADS 层** 数据集与图表：
-- `ads_daily_overview`：日 PV/UV 双轴混合趋势图、转化率趋势
-- `ads_funnel_summary`：全周期各行为触达用户规模（漏斗视角，加购/收藏并行）
-- `ads_category_report`：热门品类 Top20 表现汇总（含日均购买转化率百分比）
-- `ads_item_rank`：热门商品 Top20 排行榜
-- `ads_hourly_heatmap`：24 小时分时段活跃分布图
-- `ads_retention_curve`：1~7 日用户留存率完整走势图（完整 7 日窗口群组 + 整体加权均值）
-- `ads_user_retention`：Cohort 1~7 日倒三角留存矩阵表（未满观测窗口自动置 `NULL` 留白）
+登录 `http://localhost:8088`（默认账号密码 `admin` / `admin`），直接访问看板 `http://localhost:8088/superset/dashboard/taobao-dw-ads-overview/`，即可查看并演示以下 **ADS 层** 可视化图表：
+- `ads_daily_overview`：每日流量趋势双轴图（PV 蓝柱 + UV 橙线）
+- `ads_funnel_summary`：全周期各行为触达用户规模漏斗图（加购/收藏并行）
+- `ads_hourly_heatmap`：24 小时分时段流量分布图（昼夜光影色彩映射）
 - `ads_user_segment`：用户行为价值分层环形图
-- `v_dq_result_latest`：最新批次全链路数据质量稽核结果表（避免多次跑批记录堆叠）
+- `ads_retention_curve`：1~7 日用户留存率完整走势折线图 & 群组（Cohort）1~7 日二维留存热力图
+- `v_category_report`：热门品类前15（Top15）水平排行柱状图（支持日期筛选）
+- `v_item_rank`：热门商品前15（Top15）水平排行柱状图（支持日期筛选）
+- `v_dq_result_latest`：全链路数据质量稽核达标图（8 项 100% 绿色达标条）
 
 ## 静态检查与单元测试
 

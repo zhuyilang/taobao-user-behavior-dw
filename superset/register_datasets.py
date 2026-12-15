@@ -14,6 +14,8 @@ ADS_TABLES = [
     "ads_user_segment",
     "ads_funnel_summary",
     "dq_result",
+    "v_category_report",
+    "v_item_rank",
     "v_dq_result_latest",
 ]
 
