@@ -105,8 +105,11 @@ ZH_OVERRIDES = {
     "Export full CSV": "导出完整 CSV",
     "Export full Excel": "导出完整 Excel",
     "Properties": "属性",
-    # Pagination & tables
-    "Previous": "上一页",
+    # Date range picker & pagination
+    "Last": "最近",
+    "Previous": "上一周期",
+    "Custom": "自定义",
+    "Advanced": "高级",
     "Next": "下一页",
     "Page": "页",
     "of": "共",
