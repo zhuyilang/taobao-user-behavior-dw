@@ -40,7 +40,8 @@
 | **ADS** | `ads_category_report` | 日期 × Top20 品类 | 每日热门品类榜（同步 MySQL） |
 | **ADS** | `ads_item_rank` | 日期 × Top20 商品 | 每日热门商品榜（同步 MySQL） |
 | **ADS** | `ads_hourly_heatmap` | 日期 × 小时 | 24 小时活跃热力图（同步 MySQL） |
-| **ADS** | `ads_user_retention` | 首次活跃日 | Cohort 留存分析表（同步 MySQL） |
+| **ADS** | `ads_user_retention` | 首次活跃日 | Cohort 1~7 日倒三角留存矩阵表（同步 MySQL） |
+| **ADS** | `ads_retention_curve` | 群组 × 偏移天数 (1~7) | 1~7 日留存曲线宽表（含单群组与整体加权均值，同步 MySQL） |
 | **ADS** | `ads_user_segment` | 用户 | 基于活跃时间与行为意向的用户价值分层（同步 MySQL） |
 | **ADS** | `ads_funnel_summary` | 行为环节 | 全周期四步行为漏斗汇总（同步 MySQL） |
 
@@ -53,7 +54,7 @@
 | PV/UV | `PV / UV`（UV 为 0 时返回 0） |
 | 加购/收藏/购买事件数 | 对应行为类型的事件数 |
 | 购买转化率 | 购买用户数 (`buyer_uv`) / 浏览用户数 (`page_view_uv`) |
-| 次日 / 3日 / 7日留存率 | 首次活跃 `cohort` 中，在首日后精确第 1 / 3 / 7 日再次活跃的用户占比；窗口是否完整由 `next_day_complete`、`day3_complete`、`day7_complete` 标识，未满观测窗口的留存率置为 `NULL` 以避免尾部假性跌零 |
+| 1~7 日留存率 | 首次活跃 `cohort` 中，在首日后精确第 1~7 日再次活跃的用户占比；未满观测窗口的留存率置为 `NULL` 形成经典倒三角留存矩阵，并汇总输出第 1~7 日完整加权留存曲线 |
 | 商品 / 品类排名 | 按日内浏览事件 PV 降序排列，ID 升序打破并列 |
 
 ## 5. 数据质量与限制

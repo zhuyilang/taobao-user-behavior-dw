@@ -58,15 +58,33 @@ CREATE TABLE IF NOT EXISTS ads_user_retention (
   cohort_dt DATE NOT NULL,
   cohort_users BIGINT NOT NULL DEFAULT 0,
   next_day_users BIGINT NOT NULL DEFAULT 0,
+  day2_users BIGINT NOT NULL DEFAULT 0,
   day3_users BIGINT NOT NULL DEFAULT 0,
+  day4_users BIGINT NOT NULL DEFAULT 0,
+  day5_users BIGINT NOT NULL DEFAULT 0,
+  day6_users BIGINT NOT NULL DEFAULT 0,
   day7_users BIGINT NOT NULL DEFAULT 0,
   next_day_complete BOOLEAN NOT NULL DEFAULT FALSE,
   day3_complete BOOLEAN NOT NULL DEFAULT FALSE,
   day7_complete BOOLEAN NOT NULL DEFAULT FALSE,
   next_day_rate DECIMAL(18,8) NULL DEFAULT NULL,
+  day2_rate DECIMAL(18,8) NULL DEFAULT NULL,
   day3_rate DECIMAL(18,8) NULL DEFAULT NULL,
+  day4_rate DECIMAL(18,8) NULL DEFAULT NULL,
+  day5_rate DECIMAL(18,8) NULL DEFAULT NULL,
+  day6_rate DECIMAL(18,8) NULL DEFAULT NULL,
   day7_rate DECIMAL(18,8) NULL DEFAULT NULL,
   PRIMARY KEY (cohort_dt)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS ads_retention_curve (
+  cohort_label VARCHAR(32) NOT NULL,
+  offset_day INT NOT NULL,
+  day_label VARCHAR(16) NOT NULL,
+  cohort_users BIGINT NOT NULL DEFAULT 0,
+  retained_users BIGINT NOT NULL DEFAULT 0,
+  retention_rate DECIMAL(18,8) NOT NULL DEFAULT 0,
+  PRIMARY KEY (cohort_label, offset_day)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS ads_item_rank (

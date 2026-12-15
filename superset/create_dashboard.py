@@ -185,37 +185,69 @@ def main() -> None:
             },
         )
 
-        # 5. Cohort retention line chart (NULL for incomplete observation windows)
-        chart_retention = upsert_slice(
+        # Set clean Chinese verbose names on key table columns
+        verbose_labels = {
+            "ads_user_retention": {
+                "cohort_dt": "首日",
+                "cohort_users": "首日用户",
+                "next_day_rate": "第1日",
+                "day2_rate": "第2日",
+                "day3_rate": "第3日",
+                "day4_rate": "第4日",
+                "day5_rate": "第5日",
+                "day6_rate": "第6日",
+                "day7_rate": "第7日",
+            },
+            "ads_category_report": {"category_id": "品类ID"},
+            "ads_item_rank": {"item_id": "商品ID", "category_id": "品类ID"},
+            "v_dq_result_latest": {
+                "run_id": "批次号",
+                "layer": "分层",
+                "check_name": "稽核项",
+                "status": "状态",
+                "expected": "期望值",
+                "actual": "实际值",
+                "checked_at": "稽核时间",
+            },
+        }
+        for tbl_name, col_map in verbose_labels.items():
+            ds_obj = ds_map.get(tbl_name)
+            if ds_obj is None:
+                continue
+            for col in ds_obj.columns:
+                if col.column_name in col_map:
+                    col.verbose_name = col_map[col.column_name]
+        db.session.flush()
+
+        # 5. Full 1-to-7 day retention curve (complete 7-day window cohorts + overall weighted avg)
+        chart_retention_curve = upsert_slice(
             db,
             Slice,
             admin_user,
             ds_map,
-            "Cohort 用户留存率趋势（次日 / 3日 / 7日）",
-            "ads_user_retention",
+            "1~7日用户留存率走势（完整7日窗口）",
+            "ads_retention_curve",
             "echarts_timeseries_line",
             {
-                "x_axis": "cohort_dt",
-                "time_grain_sqla": "P1D",
+                "x_axis": "day_label",
+                "x_axis_sort_asc": True,
+                "groupby": ["cohort_label"],
                 "metrics": [
                     {
                         "expressionType": "SIMPLE",
-                        "column": {"column_name": "next_day_rate"},
+                        "column": {"column_name": "retention_rate"},
                         "aggregate": "AVG",
-                        "label": "次日留存率",
-                    },
+                        "label": "留存率",
+                    }
+                ],
+                "adhoc_filters": [
                     {
+                        "clause": "WHERE",
                         "expressionType": "SIMPLE",
-                        "column": {"column_name": "day3_rate"},
-                        "aggregate": "AVG",
-                        "label": "3日留存率",
-                    },
-                    {
-                        "expressionType": "SIMPLE",
-                        "column": {"column_name": "day7_rate"},
-                        "aggregate": "AVG",
-                        "label": "7日留存率",
-                    },
+                        "operator": "IN",
+                        "subject": "cohort_label",
+                        "comparator": ["整体加权平均", "2017-11-25", "2017-11-26"],
+                    }
                 ],
                 "row_limit": 100,
                 "show_legend": True,
@@ -224,6 +256,46 @@ def main() -> None:
                 "markerSize": 6,
                 "y_axis_format": ".1%",
                 "y_axis_bounds": [0, 1],
+            },
+        )
+
+        # 6. Classic Cohort 1-to-7 day retention triangle matrix (all cohorts)
+        chart_retention_matrix = upsert_slice(
+            db,
+            Slice,
+            admin_user,
+            ds_map,
+            "Cohort 1~7日留存矩阵表（全群组）",
+            "ads_user_retention",
+            "table",
+            {
+                "query_mode": "raw",
+                "all_columns": [
+                    "cohort_dt",
+                    "cohort_users",
+                    "next_day_rate",
+                    "day2_rate",
+                    "day3_rate",
+                    "day4_rate",
+                    "day5_rate",
+                    "day6_rate",
+                    "day7_rate",
+                ],
+                "order_by_cols": ['["cohort_dt", true]'],
+                "table_timestamp_format": "%Y-%m-%d",
+                "column_config": {
+                    "cohort_users": {"d3NumberFormat": ",d"},
+                    "next_day_rate": {"d3NumberFormat": ".1%"},
+                    "day2_rate": {"d3NumberFormat": ".1%"},
+                    "day3_rate": {"d3NumberFormat": ".1%"},
+                    "day4_rate": {"d3NumberFormat": ".1%"},
+                    "day5_rate": {"d3NumberFormat": ".1%"},
+                    "day6_rate": {"d3NumberFormat": ".1%"},
+                    "day7_rate": {"d3NumberFormat": ".1%"},
+                },
+                "row_limit": 50,
+                "include_search": False,
+                "show_cell_bars": True,
             },
         )
 
@@ -342,7 +414,8 @@ def main() -> None:
             chart_funnel,
             chart_hourly,
             chart_segment,
-            chart_retention,
+            chart_retention_curve,
+            chart_retention_matrix,
             chart_category,
             chart_item,
             chart_dq,
@@ -353,6 +426,7 @@ def main() -> None:
             "每日流量趋势（PV 与 UV）",
             "全周期用户行为转化漏斗",
             "全链路数据质量稽核结果（DQ）",
+            "Cohort 用户留存率趋势（次日 / 3日 / 7日）",
         ]
         for old_name in legacy_names:
             old_slc = db.session.query(Slice).filter_by(slice_name=old_name).first()
@@ -375,7 +449,7 @@ def main() -> None:
         rows = [
             ("ROW-1", [(chart_traffic, 7), (chart_funnel, 5)], 50),
             ("ROW-2", [(chart_hourly, 7), (chart_segment, 5)], 50),
-            ("ROW-3", [(chart_retention, 12)], 48),
+            ("ROW-3", [(chart_retention_curve, 5), (chart_retention_matrix, 7)], 50),
             ("ROW-4", [(chart_category, 6), (chart_item, 6)], 54),
             ("ROW-5", [(chart_dq, 12)], 44),
         ]
@@ -417,7 +491,7 @@ def main() -> None:
                 "cascadeParentIds": [],
                 "scope": {
                     "rootPath": ["ROOT_ID"],
-                    "excluded": [chart_funnel.id, chart_segment.id, chart_dq.id],
+                    "excluded": [chart_funnel.id, chart_segment.id, chart_retention_curve.id, chart_dq.id],
                 },
                 "type": "NATIVE_FILTER",
                 "description": "按日期区间切片筛选流量、时段、留存及热门榜单图表",

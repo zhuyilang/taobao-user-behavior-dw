@@ -52,6 +52,39 @@ def main() -> None:
     retention = spark.table("dws.dws_user_retention")
     publish(spark, retention, "ads_user_retention")
 
+    # Build 1-to-7 day retention curve from the small cohort summary table (valid per-cohort points + weighted avg)
+    offset_specs = [
+        (1, "第1日", "next_day_users", "next_day_rate"),
+        (2, "第2日", "day2_users", "day2_rate"),
+        (3, "第3日", "day3_users", "day3_rate"),
+        (4, "第4日", "day4_users", "day4_rate"),
+        (5, "第5日", "day5_users", "day5_rate"),
+        (6, "第6日", "day6_users", "day6_rate"),
+        (7, "第7日", "day7_users", "day7_rate"),
+    ]
+    retention_rows = retention.collect()
+    curve_rows = []
+    agg_totals = {offset: [0, 0, label] for offset, label, _, _ in offset_specs}
+    for row in retention_rows:
+        cohort_label = str(row["cohort_dt"])
+        cohort_users = int(row["cohort_users"] or 0)
+        for offset_day, day_label, user_col, rate_col in offset_specs:
+            rate = row[rate_col]
+            if rate is not None:
+                retained = int(row[user_col] or 0)
+                curve_rows.append((cohort_label, offset_day, day_label, cohort_users, retained, float(rate)))
+                agg_totals[offset_day][0] += cohort_users
+                agg_totals[offset_day][1] += retained
+    for offset_day, (total_users, total_retained, day_label) in sorted(agg_totals.items()):
+        if total_users > 0:
+            weighted_rate = round(total_retained / total_users, 6)
+            curve_rows.append(("整体加权平均", offset_day, day_label, total_users, total_retained, float(weighted_rate)))
+    retention_curve = spark.createDataFrame(
+        curve_rows,
+        ["cohort_label", "offset_day", "day_label", "cohort_users", "retained_users", "retention_rate"],
+    )
+    publish(spark, retention_curve, "ads_retention_curve")
+
     observed_end = spark.table("dwd.dim_date").agg(F.max("date_key").alias("max_dt")).first()["max_dt"]
     user_activity = (
         spark.table("dws.dws_user_1d")

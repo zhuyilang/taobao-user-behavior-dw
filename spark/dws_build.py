@@ -123,7 +123,7 @@ def main() -> None:
     )
     write_hive_table(user_daily, "dws.dws_user_1d", "dws", "user_1d", ["dt"])
 
-    # 7. Cohort retention (reuses dim_user.first_active_dt and dws_user_1d)
+    # 7. Full 1-to-7 day Cohort retention (reuses dim_user.first_active_dt and dws_user_1d)
     user_1d = spark.table("dws.dws_user_1d").select(
         "user_sk", F.to_date("dt").alias("active_date")
     )
@@ -139,8 +139,12 @@ def main() -> None:
             "cohort_dt",
             "cohort_date",
             "user_sk",
-            (F.col("active_date") == F.date_add(F.col("cohort_date"), 1)).alias("is_next_day"),
+            (F.col("active_date") == F.date_add(F.col("cohort_date"), 1)).alias("is_day1"),
+            (F.col("active_date") == F.date_add(F.col("cohort_date"), 2)).alias("is_day2"),
             (F.col("active_date") == F.date_add(F.col("cohort_date"), 3)).alias("is_day3"),
+            (F.col("active_date") == F.date_add(F.col("cohort_date"), 4)).alias("is_day4"),
+            (F.col("active_date") == F.date_add(F.col("cohort_date"), 5)).alias("is_day5"),
+            (F.col("active_date") == F.date_add(F.col("cohort_date"), 6)).alias("is_day6"),
             (F.col("active_date") == F.date_add(F.col("cohort_date"), 7)).alias("is_day7"),
         )
     )
@@ -148,35 +152,35 @@ def main() -> None:
         cohort_flags.groupBy("cohort_dt")
         .agg(
             F.countDistinct("user_sk").cast("long").alias("cohort_users"),
-            F.countDistinct(F.when(F.col("is_next_day"), F.col("user_sk"))).cast("long").alias("next_day_users"),
+            F.countDistinct(F.when(F.col("is_day1"), F.col("user_sk"))).cast("long").alias("next_day_users"),
+            F.countDistinct(F.when(F.col("is_day2"), F.col("user_sk"))).cast("long").alias("day2_users"),
             F.countDistinct(F.when(F.col("is_day3"), F.col("user_sk"))).cast("long").alias("day3_users"),
+            F.countDistinct(F.when(F.col("is_day4"), F.col("user_sk"))).cast("long").alias("day4_users"),
+            F.countDistinct(F.when(F.col("is_day5"), F.col("user_sk"))).cast("long").alias("day5_users"),
+            F.countDistinct(F.when(F.col("is_day6"), F.col("user_sk"))).cast("long").alias("day6_users"),
             F.countDistinct(F.when(F.col("is_day7"), F.col("user_sk"))).cast("long").alias("day7_users"),
         )
         .withColumn("next_day_complete", F.to_date("cohort_dt") <= F.date_sub(F.lit(observed_end), 1))
         .withColumn("day3_complete", F.to_date("cohort_dt") <= F.date_sub(F.lit(observed_end), 3))
         .withColumn("day7_complete", F.to_date("cohort_dt") <= F.date_sub(F.lit(observed_end), 7))
-        .withColumn(
-            "next_day_rate",
-            F.when(
-                F.col("next_day_complete") & (F.col("cohort_users") > 0),
-                F.round(F.col("next_day_users") / F.col("cohort_users"), 6),
-            ).otherwise(F.lit(None).cast("double")),
-        )
-        .withColumn(
-            "day3_rate",
-            F.when(
-                F.col("day3_complete") & (F.col("cohort_users") > 0),
-                F.round(F.col("day3_users") / F.col("cohort_users"), 6),
-            ).otherwise(F.lit(None).cast("double")),
-        )
-        .withColumn(
-            "day7_rate",
-            F.when(
-                F.col("day7_complete") & (F.col("cohort_users") > 0),
-                F.round(F.col("day7_users") / F.col("cohort_users"), 6),
-            ).otherwise(F.lit(None).cast("double")),
-        )
     )
+    for offset, user_col, rate_col in [
+        (1, "next_day_users", "next_day_rate"),
+        (2, "day2_users", "day2_rate"),
+        (3, "day3_users", "day3_rate"),
+        (4, "day4_users", "day4_rate"),
+        (5, "day5_users", "day5_rate"),
+        (6, "day6_users", "day6_rate"),
+        (7, "day7_users", "day7_rate"),
+    ]:
+        retention = retention.withColumn(
+            rate_col,
+            F.when(
+                (F.to_date("cohort_dt") <= F.date_sub(F.lit(observed_end), offset))
+                & (F.col("cohort_users") > 0),
+                F.round(F.col(user_col) / F.col("cohort_users"), 6),
+            ).otherwise(F.lit(None).cast("double")),
+        )
     write_hive_table(retention, "dws.dws_user_retention", "dws", "user_retention")
 
     print("DWS daily, hourly, category, item, user and retention aggregates built")

@@ -10,6 +10,7 @@ ADS_TABLES = [
     "ads_item_rank",
     "ads_hourly_heatmap",
     "ads_user_retention",
+    "ads_retention_curve",
     "ads_user_segment",
     "ads_funnel_summary",
     "dq_result",
